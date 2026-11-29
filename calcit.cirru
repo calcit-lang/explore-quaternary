@@ -116,6 +116,7 @@
             -> respo.schema/Component
             :generics V
             :features :state
+            :open :decode
         'comp-leaf $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-leaf (v? on-change)
             div $ {}
@@ -173,7 +174,7 @@
                       d! $ Op :edit-branch cursor $ app.schema/BranchEdit :right v
                       , &unit
           :examples $ []
-          :schema $ quote $ Fn respo.schema/States (-> respo.schema/Component)
+          :schema $ quote $ Fn respo.schema/States (-> respo.schema/Component) (:open :decode)
         'read-branch $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn read-branch (state field)
             match (get state field)
@@ -184,6 +185,7 @@
           :schema $ quote $ Fn (Map Tag V) Tag
             -> $ Option app.schema/BranchValue
             :generics V
+            :open :decode
         'read-branch-view $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn read-branch-view (state)
             app.schema/BranchView :left?
@@ -283,7 +285,7 @@
           :schema $ quote $ Fn (-> Unit) (:features :js-ffi :state)
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
-            if (nil? build-errors)
+            if (js-nullish? build-errors)
               do (remove-watch! *reel :changes) (clear-cache!)
                 add-watch! *reel :changes $ fn (reel prev) (render-app!)
                 reset! *reel $ typed/refresh updater @*reel schema/store
@@ -388,6 +390,7 @@
           :schema $ quote $ Fn (Map Tag StoreValue) (List respo.schema/CoordKey) (Map Tag FallbackValue)
             -> $ Map Tag Dynamic
             :generics StoreValue FallbackValue
+            :open :decode
         'updater $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn updater (store op op-id op-time)
             match op
