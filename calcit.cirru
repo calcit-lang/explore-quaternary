@@ -43,7 +43,7 @@
                     comp-leaf flag $ fn (next d!) (on-change next d!)
                   (:none) (comp-quaternary states)
           :examples $ []
-          :schema $ quote $ Fn respo.schema/States (Option app.schema/BranchValue)
+          :schema $ quote $ Fn (Map Dynamic Dynamic) (Option app.schema/BranchValue)
             Fn app.schema/BranchValue
               Fn Op $ -> Unit
               -> Unit
@@ -174,7 +174,7 @@
                       d! $ Op :edit-branch cursor $ app.schema/BranchEdit :right v
                       , &unit
           :examples $ []
-          :schema $ quote $ Fn respo.schema/States (-> respo.schema/Component) (:open :decode)
+          :schema $ quote $ Fn (Map Dynamic Dynamic) (-> respo.schema/Component) (:open :decode)
         'read-branch $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn read-branch (state field)
             match (get state field)
