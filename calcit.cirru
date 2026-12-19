@@ -29,7 +29,7 @@
                   {} (:class-name |controller)
                     :style $ {} (:text-align |center) (:line-height |10px) (:font-size |12px) (:cursor |pointer)
                     :on-click $ fn (e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn Op $ -> Unit
                         -> Unit
                       if expanded?
@@ -43,43 +43,38 @@
                     comp-leaf flag $ fn (next d!) (on-change next d!)
                   (:none) (comp-quaternary states)
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic Dynamic) (Option app.schema/BranchValue)
+          :schema $ quote $ Fn respo.schema/States (Option app.schema/BranchValue)
             Fn app.schema/BranchValue
               Fn Op $ -> Unit
               -> Unit
             -> respo.schema/Component
+            :open :decode
         'comp-container $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-container (reel on-control)
             let
                 store $ :store reel
-                states $ as-states-map $ .unwrap-or (get store :states) ({})
-                cursor $ decode-map-as
-                  match (&map:get states :cursor)
-                    (:some value)
-                      if (nil? value) ([]) value
-                    (:none) ([])
-                  List respo.schema/CoordKey
-                state $ decode-map-as
-                  match (&map:get states :data)
-                    (:some value)
-                      if (nil? value)
-                        {} (:content |) (:size 1)
-                        , value
-                    (:none)
-                      {} (:content |) (:size 1)
-                  Map Tag Dynamic
-                size $ decode-map-as
-                  match (get state :size)
-                    (:some value)
-                      if (nil? value) 1 value
-                    (:none) 1
-                  , 'Number
+                states $ as-states-map $ match (get store :states)
+                  (:some s) s
+                  (:none)
+                    assert-type ({}) respo.schema/StateValue
+                cursor $ match (&map:get states :cursor)
+                  (:some value)
+                    decode-map-as value $ List respo.schema/CoordKey
+                  (:none) ([])
+                state $ match (&map:get states :data)
+                  (:some value)
+                    decode-map-as value $ Map Tag Dynamic
+                  (:none)
+                    {} (:content |) (:size 1)
+                size $ match (get state :size)
+                  (:some value) (decode-map-as value 'Number)
+                  (:none) 1
               div
                 {} $ :style $ .merge ui/global ui/column
                 div ({})
                   span $ {} (:style style-button) (:inner-text |Less)
                     :on-click $ fn (e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn Op $ -> Unit
                         -> Unit
                       when (> size 1)
@@ -87,7 +82,7 @@
                       , &unit
                   span $ {} (:style style-button) (:inner-text |More)
                     :on-click $ fn (e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn Op $ -> Unit
                         -> Unit
                       d! $ Op :resize cursor $ inc size
@@ -111,10 +106,9 @@
                   , None
           :examples $ []
           :schema $ quote $ Fn
-            reel.typed/State Op $ Map Tag V
-            Fn reel.typed/Control (-> Unit) (:features :io :state)
+            reel.typed/State Op $ Map Tag respo.schema/StateValue
+            Fn reel.typed/Control (-> Unit) (:features :io :js-ffi :state)
             -> respo.schema/Component
-            :generics V
             :features :state
             :open :decode
         'comp-leaf $ %{} 'CodeEntry (:doc |)
@@ -123,7 +117,7 @@
               :style $ {} (:width |16px) (:height |16px) (:cursor |pointer)
                 :background-color $ if v? (hsl 200 80 50) (hsl 0 0 80)
               :on-click $ fn (e d!)
-                hint-fn $ Fn respo.schema/RespoEvent
+                fn-type $ Fn respo.schema/RespoEvent
                   Fn Op $ -> Unit
                   -> Unit
                 on-change (not v?) d!
@@ -139,15 +133,13 @@
                 cursor $ decode-map-as
                   .unwrap $ &map:get states :cursor
                   List respo.schema/CoordKey
-                state $ read-branch-view $ decode-map-as
-                  match (&map:get states :data)
-                    (:some value)
-                      if (nil? value)
-                        {} (:left? false) (:right? false) (:a false) (:b false)
-                        , value
-                    (:none)
+                state $ read-branch-view $ match (&map:get states :data)
+                  (:some value)
+                    if (legacy-nil? value)
                       {} (:left? false) (:right? false) (:a false) (:b false)
-                  Map Tag Dynamic
+                      decode-map-as value $ Map Tag Dynamic
+                  (:none)
+                    {} (:left? false) (:right? false) (:a false) (:b false)
               div
                 {} $ :style $ .merge ui/row
                   {} $ :display |inline-flex
@@ -174,7 +166,11 @@
                       d! $ Op :edit-branch cursor $ app.schema/BranchEdit :right v
                       , &unit
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic Dynamic) (-> respo.schema/Component) (:open :decode)
+          :schema $ quote $ Fn respo.schema/States (-> respo.schema/Component) (:open :decode)
+        'legacy-nil? $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn legacy-nil? (value) (nil? value)
+          :examples $ []
+          :schema $ quote $ Fn Input (-> Bool) (:generics Input) (:open :decode)
         'read-branch $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn read-branch (state field)
             match (get state field)
@@ -234,7 +230,7 @@
           :code $ quote $ defref *reel (typed/new-reel schema/store)
           :examples $ []
           :schema $ quote $ Ref
-            typed/State schema/Op $ Map Tag Dynamic
+            typed/State schema/Op $ Map Tag respo.schema/StateValue
         'dispatch! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dispatch! (op)
             when config/dev? $ println |Dispatch: op
@@ -243,6 +239,7 @@
               (app.schema/Op action)
                 typed/record-op updater @*reel action (generate-id!)
                   :timestamp $ date-now-snapshot
+            render-app!
             , &unit
           :examples $ []
           :schema $ quote $ Fn schema/ResolvedOp (-> Unit) (:features :io :js-ffi :state)
@@ -251,16 +248,19 @@
             println "|Running mode:" $ if config/dev? |dev |release
             if config/dev? $ calcit.js/load-console-formatter!
             let
+                show-hud-str! $ js-cast hud! $ Fn String String (-> Unit) (:features :js-ffi)
                 raw $ browser/storage-get $ .unwrap (get config/site :storage-key)
               when (.some? raw)
-                dispatch! $ schema/Op :hydrate-storage $ try
-                  decode-map-as
-                    parse-cirru-edn $ .unwrap raw
-                    Map Tag Dynamic
-                  fn (err) (hud! |error |Invalid_saved_state)
-                    raise $ str err
+                match
+                  try-parse-cirru-edn-as (.unwrap raw) (Map Tag EdnValue)
+                  (:ok stored)
+                    dispatch! $ schema/Op :hydrate-storage $ .filter-map-kv stored
+                      fn (k v)
+                        MapEntryDecision :keep k $ respo.schema/state-value v
+                  (:err err)
+                    do (show-hud-str! |error |Invalid_saved_state)
+                      raise $ str err
             render-app!
-            add-watch! *reel :changes $ fn (reel prev) (render-app!)
             listen-devtools! |k on-reel-control!
             browser/add-event-listener! |beforeunload $ fn (event) (persist-storage!)
             repeat! 60 persist-storage!
@@ -285,23 +285,26 @@
           :schema $ quote $ Fn (-> Unit) (:features :js-ffi :state)
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
-            if (js-nullish? build-errors)
-              do (remove-watch! *reel :changes) (clear-cache!)
-                add-watch! *reel :changes $ fn (reel prev) (render-app!)
-                reset! *reel $ typed/refresh updater @*reel schema/store
-                hud! |ok~ |Ok
-              hud! |error build-errors
+            let
+                show-hud! $ js-cast hud! $ Fn String JsObject (-> Unit) (:features :js-ffi)
+                show-hud-str! $ js-cast hud! $ Fn String String (-> Unit) (:features :js-ffi)
+              if (js-nullish? build-errors)
+                do (clear-cache!)
+                  reset! *reel $ typed/refresh updater @*reel schema/store
+                  render-app!
+                  show-hud-str! |ok~ |Ok
+                show-hud! |error build-errors
             , &unit
           :examples $ []
-          :schema $ quote $ Fn (-> Unit) (:features :io :state)
+          :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'render-app! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn render-app! ()
             render-with! mount-target
               fn ()
-                hint-fn $ Fn $ -> respo.schema/Component
+                fn-type $ Fn $ -> respo.schema/Component
                 comp-container @*reel on-reel-control!
               fn (op)
-                hint-fn $ Fn schema/Op $ -> Unit
+                fn-type $ Fn schema/Op $ -> Unit
                 dispatch! op
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -352,7 +355,7 @@
             :resize (List respo.schema/CoordKey) Number
             :edit-branch (List respo.schema/CoordKey) app.schema/BranchEdit
             :clear-states $ List respo.schema/CoordKey
-            :hydrate-storage $ Map Tag Dynamic
+            :hydrate-storage $ Map Tag respo.schema/StateValue
           :examples $ []
           :schema $ quote EnumDef
         'ResolvedOp $ %{} 'CodeEntry (:doc |)
@@ -372,34 +375,77 @@
       :defs $ {}
         'clear-states $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn clear-states (store cursor)
-            decode-map-as
-              dissoc-in store $ prepend cursor :states
-              Map Tag Dynamic
+            if (.empty? cursor) (.dissoc store :states)
+              match (get store :states)
+                (:some root)
+                  assoc store :states $ dissoc-state-tree root cursor
+                (:none) store
           :examples $ []
-          :schema $ quote $ Fn (Map Tag StoreValue) (List respo.schema/CoordKey)
-            -> $ Map Tag Dynamic
-            :generics StoreValue
+          :schema $ quote $ Fn (Map Tag respo.schema/StateValue) (List respo.schema/CoordKey)
+            -> $ Map Tag respo.schema/StateValue
+        'dissoc-state-tree $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn dissoc-state-tree (node path)
+            match node
+              (Map m)
+                if
+                  = (.len path) 1
+                  .dissoc m $ .unwrap $ first path
+                  match (first path)
+                    (:some k)
+                      match (&map:get m k)
+                        (:some child)
+                          assoc m k $ dissoc-state-tree child $ rest path
+                        (:none) m
+                    (:none) m
+              _ node
+          :examples $ []
+          :schema $ quote $ Fn respo.schema/StateValue (List respo.schema/CoordKey) (-> respo.schema/StateValue)
         'read-state-data $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn read-state-data (store cursor fallback)
-            match
-              get-in store $ conj (prepend cursor :states) :data
-              (:ok raw)
-                if (nil? raw) fallback $ decode-map-as raw $ Map Tag Dynamic
-              (:err _) fallback
+            let
+                walk $ fn (node path)
+                  fn-type $ Fn respo.schema/StateValue (List respo.schema/CoordKey)
+                    -> $ Option respo.schema/StateValue
+                  if (.empty? path) (Some node)
+                    match node
+                      (Map m)
+                        match (first path)
+                          (:some k)
+                            match (&map:get m k)
+                              (:some child)
+                                recur child $ rest path
+                              (:none) None
+                          (:none) None
+                      _ None
+              match (get store :states)
+                (:some root)
+                  match (walk root cursor)
+                    (:some node)
+                      match node
+                        (Map m)
+                          match (&map:get m :data)
+                            (:some raw)
+                              match raw
+                                (Map dm)
+                                  .filter-map-kv dm $ fn (k v)
+                                    match k
+                                      (Tag tk) (MapEntryDecision :keep tk v)
+                                      _ $ MapEntryDecision :drop
+                                _ fallback
+                            (:none) fallback
+                        _ fallback
+                    (:none) fallback
+                (:none) fallback
           :examples $ []
-          :schema $ quote $ Fn (Map Tag StoreValue) (List respo.schema/CoordKey) (Map Tag FallbackValue)
-            -> $ Map Tag Dynamic
-            :generics StoreValue FallbackValue
-            :open :decode
+          :schema $ quote $ Fn (Map Tag respo.schema/StateValue) (List respo.schema/CoordKey) (Map Tag respo.schema/StateValue)
+            -> $ Map Tag respo.schema/StateValue
         'updater $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn updater (store op op-id op-time)
             match op
               (:resize cursor size)
                 let
                     state $ read-state-data store cursor $ {} (:content |) (:size 1)
-                  decode-map-as
-                    update-states store cursor $ assoc state :size size
-                    Map Tag Dynamic
+                  update-states store cursor $ assoc state :size size
               (:edit-branch cursor edit)
                 let
                     state $ read-state-data store cursor $ {} (:left? false) (:right? false) (:a false) (:b false)
@@ -408,13 +454,14 @@
                       (:right flag) (assoc state :right? flag)
                       (:a value) (assoc state :a value)
                       (:b value) (assoc state :b value)
-                  decode-map-as (update-states store cursor next) (Map Tag Dynamic)
+                  update-states store cursor next
               (:clear-states cursor) (clear-states store cursor)
               (:hydrate-storage data) data
           :examples $ []
-          :schema $ quote $ Fn (Map Tag StoreValue) Op String Number
-            -> $ Map Tag Dynamic
-            :generics StoreValue
+          :schema $ quote $ Fn (Map Tag respo.schema/StateValue) Op String Number
+            -> $ Map Tag respo.schema/StateValue
+            :features :js-ffi
+            :open :decode
           :tests $ []
             %{} 'TestEntry (:name |hydrates-stored-state)
               :code $ quote $ is=
@@ -430,23 +477,19 @@
                   original $ updater app.schema/store
                     Op :resize ([]) 2
                     , |resize 0
-                  seeded $ decode-map-as
-                    update-states original cursor $ {} (:left? false) (:right? false) (:a false) (:b false) (:legacy |keep)
-                    Map Tag Dynamic
+                  seeded $ update-states original cursor $ {} (:left? false) (:right? false) (:a false) (:b false) (:legacy |keep)
                   opened $ updater seeded
                     Op :edit-branch cursor $ app.schema/BranchEdit :a :branch
                     , |open 2
                   toggled $ updater opened
                     Op :edit-branch cursor $ app.schema/BranchEdit :left true
                     , |toggle 3
-                assert= (Result :ok 2)
-                  get-in toggled $ [] :states :data :size
-                assert= (Result :ok :branch)
-                  get-in toggled $ [] :states 0 :child :data :a
-                assert= (Result :ok true)
-                  get-in toggled $ [] :states 0 :child :data :left?
-                assert= (Result :ok |keep)
-                  get-in toggled $ [] :states 0 :child :data :legacy
+                  root-data $ read-state-data toggled ([]) ({})
+                  branch-data $ read-state-data toggled cursor $ {}
+                assert= (Some 2) (get root-data :size)
+                assert= (Some :branch) (get branch-data :a)
+                assert= (Some true) (get branch-data :left?)
+                assert= (Some |keep) (get branch-data :legacy)
               :tags $ #{} :unit
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns app.updater
