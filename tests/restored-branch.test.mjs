@@ -10,13 +10,14 @@ const tag = calcit.newTag;
 const get = (value, key) => calcit.option_$o_unwrap(calcit.get(value, tag(key)));
 
 const asArray = x => (Array.isArray(x) ? x : x.toArray());
+const tagStr = v => (typeof v === "symbol" ? v.description : String(v));
 
 function leaves(tree, componentName) {
   const [node] = tree.fields ?? [];
   if (!node) return [];
   const [value] = node.fields;
   if (node.tag === "component") {
-    return leaves(get(value, "tree"), get(value, "name").toString());
+    return leaves(get(value, "tree"), tagStr(get(value, "name")));
   }
   if (componentName === ":comp-leaf") return [value];
   return asArray(get(value, "children")).flatMap(child => leaves(get(child, "node")));
@@ -32,7 +33,7 @@ test("restored nested leaf renders its saved value and dispatches its own cursor
   const branch = store => get(get(store, "states"), "tree");
   const states = $assoc(branch(restored), tag("cursor"), calcit._$L_(tag("tree")));
   const active = leaves(get(comp_quaternary(states), "tree")).filter(
-    leaf => get(leaf, "style").toString().includes("hsl(200,80%,50%,1)"),
+    leaf => calcit.format_cirru_edn(get(leaf, "style")).includes("hsl(200,80%,50%,1)"),
   );
   assert.equal(active.length, 1);
 
@@ -41,13 +42,13 @@ test("restored nested leaf renders its saved value and dispatches its own cursor
   assert.equal(actions.length, 1);
   const [action] = actions;
   assert.equal(action.tag, "edit-branch");
-  assert.deepEqual(asArray(action.fields[0]).map(String), [":tree", ":a"]);
+  assert.deepEqual(asArray(action.fields[0]).map(tagStr), [":tree", ":a"]);
   assert.equal(action.fields[1].tag, "left");
   assert.equal(action.fields[1].fields[0], false);
 
   const next = updater(restored, action, "fixture", 0);
   assert.equal(get(get(get(branch(next), "a"), "data"), "left?"), false);
-  assert.equal(get(get(branch(next), "data"), "a").toString(), ":branch");
+  assert.equal(tagStr(get(get(branch(next), "data"), "a")), ":branch");
 });
 
 test("legacy nil branch data defaults while false remains invalid", () => {
