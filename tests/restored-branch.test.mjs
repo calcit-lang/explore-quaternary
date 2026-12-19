@@ -9,6 +9,8 @@ const map = calcit._$n__$M_;
 const tag = calcit.newTag;
 const get = (value, key) => calcit.option_$o_unwrap(calcit.get(value, tag(key)));
 
+const asArray = x => (Array.isArray(x) ? x : x.toArray());
+
 function leaves(tree, componentName) {
   const [node] = tree.fields ?? [];
   if (!node) return [];
@@ -17,7 +19,7 @@ function leaves(tree, componentName) {
     return leaves(get(value, "tree"), get(value, "name").toString());
   }
   if (componentName === ":comp-leaf") return [value];
-  return get(value, "children").toArray().flatMap(child => leaves(get(child, "node")));
+  return asArray(get(value, "children")).flatMap(child => leaves(get(child, "node")));
 }
 
 test("restored nested leaf renders its saved value and dispatches its own cursor", () => {
@@ -39,7 +41,7 @@ test("restored nested leaf renders its saved value and dispatches its own cursor
   assert.equal(actions.length, 1);
   const [action] = actions;
   assert.equal(action.tag, "edit-branch");
-  assert.deepEqual(action.fields[0].toArray().map(String), [":tree", ":a"]);
+  assert.deepEqual(asArray(action.fields[0]).map(String), [":tree", ":a"]);
   assert.equal(action.fields[1].tag, "left");
   assert.equal(action.fields[1].fields[0], false);
 
